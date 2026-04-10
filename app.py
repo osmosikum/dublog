@@ -255,7 +255,9 @@ class Handler(BaseHTTPRequestHandler):
             "identity_b": body.get("identity_b", "ent_leon"),
             "language_b": body.get("language_b", "danish"),
             "length_b": body.get("length_b", "medium"),
-            "backend": body.get("backend", cfg.BACKEND),
+            "backend":       body.get("backend", cfg.BACKEND),
+            "memory_lines":  int(body.get("memory_lines",  cfg.MAX_MEMORY_LINES)),
+            "history_turns": int(body.get("history_turns", cfg.MAX_HISTORY_TURNS)),
         }
         project = body.get("project", "default")
 

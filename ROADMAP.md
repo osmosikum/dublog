@@ -335,7 +335,7 @@ A shaky foundation makes every subsequent milestone harder.
 
 ## Milestone 7 — Context budget as runtime config
 
-Status: todo
+Status: done
 Purpose: Make MAX_MEMORY_LINES and MAX_HISTORY_TURNS adjustable per session
 instead of compile-time constants.
 
@@ -343,27 +343,31 @@ Design note: start with two controls (lines + turns). Do not add weight
 distribution yet — let the telemetry from MS6 show if simple counts are
 insufficient.
 
-- [ ] [ARCH] Add context budget fields to session_cfg
-  - Status: todo
-  - Why: the two constants live only in `config.py` and cannot be changed per
-    session without editing a file.
-  - Fix: add `memory_lines` and `history_turns` to the session_cfg schema.
-    Fall back to `config.MAX_MEMORY_LINES` / `config.MAX_HISTORY_TURNS` if absent.
-  - Done when: `run_conversation` reads budget from session_cfg, not from config.
+- [x] [ARCH] Add context budget fields to session_cfg
+  - Status: done
+  - Why: the two constants lived only in `config.py` and could not be changed
+    per session without editing a file.
+  - Fix: `memory_lines` and `history_turns` extracted from `session_cfg` in
+    `run_conversation`, falling back to `config.MAX_*` if absent. Added to
+    `runtime_cfg` so they appear in `run_config.md`. `run_agent` and the
+    convergence check both use the live values.
+  - Done when: `run_conversation` reads budget from session_cfg, not from config ✓
 
-- [ ] [UI] Add budget controls to the run panel
-  - Status: todo
+- [x] [UI] Add budget controls to the run panel
+  - Status: done
   - Why: the user should adjust the budget without touching code.
-  - Fix: two number inputs (or sliders) — "Memory lines" and "History turns".
-    Include in the POST body to `/api/run`.
+  - Fix: two number inputs under "Context budget" in the Conversation section.
+    Included in the POST body to `/api/run`.
   - Done when: changing the value in the UI changes what the model receives,
-    visible in the telemetry panel.
+    visible in the telemetry panel ✓
 
-- [ ] [PERSISTENCE] Save budget settings to settings.json per project
-  - Status: todo
+- [x] [PERSISTENCE] Save budget settings to settings.json per project
+  - Status: done
   - Why: the user should not re-enter budget values on every run.
-  - Fix: include budget values in `save_settings` / `load_settings`.
-  - Done when: reopening a project restores the last-used budget values.
+  - Fix: `memory_lines` and `history_turns` added to `DEFAULT_SETTINGS` in
+    `projects.py`; `load_settings` merges them via `{**DEFAULT_SETTINGS, **data}`;
+    `save_settings` called on every run via `app.py` persists the values.
+  - Done when: reopening a project restores the last-used budget values ✓
 
 ## Milestone 8 — Dream Cycle v0
 

@@ -95,9 +95,11 @@ def run_agent(
     length: str,
     agent_name: str,
     session_dir: Path,
+    memory_lines_budget: int,
+    history_turns_budget: int,
 ) -> str:
     ident = load_identity(identity_slug)
-    memory = load_memory(agent_dir, config.MAX_MEMORY_LINES)
+    memory = load_memory(agent_dir, memory_lines_budget)
     identity_chars = len(ident["content"])
     system_prompt = build_system_prompt(ident["content"], memory, language, length)
     messages = build_user_message(
@@ -107,12 +109,12 @@ def run_agent(
         history=history,
         round_num=round_num,
         total_rounds=total_rounds,
-        max_turns=config.MAX_HISTORY_TURNS,
+        max_turns=history_turns_budget,
     )
 
     prompt_chars  = len(system_prompt) + sum(len(m.get("content", "")) for m in messages)
     memory_lines  = len([l for l in memory.splitlines() if l.strip()])
-    history_turns = len(history[-(config.MAX_HISTORY_TURNS * 2):]) // 2
+    history_turns = len(history[-(history_turns_budget * 2):]) // 2
 
     t0 = time.monotonic()
     response = call_model(backend, model, system_prompt, messages)
@@ -183,7 +185,9 @@ def run_conversation(
     if session_cfg is None:
         session_cfg = {}
 
-    backend = session_cfg.get("backend", config.BACKEND)
+    backend       = session_cfg.get("backend", config.BACKEND)
+    memory_lines  = int(session_cfg.get("memory_lines",  config.MAX_MEMORY_LINES))
+    history_turns = int(session_cfg.get("history_turns", config.MAX_HISTORY_TURNS))
     runtime_cfg = normalize_session_cfg({
         "topic": session_cfg.get("topic", config.TOPIC),
         "rounds": session_cfg.get("rounds", config.ROUNDS),
@@ -198,7 +202,9 @@ def run_conversation(
         "language_b": session_cfg.get("language_b", config.LANGUAGE_B),
         "length_b": session_cfg.get("length_b", config.LENGTH_B),
     })
-    runtime_cfg["backend"] = backend
+    runtime_cfg["backend"]       = backend
+    runtime_cfg["memory_lines"]  = memory_lines
+    runtime_cfg["history_turns"] = history_turns
 
     topic = runtime_cfg["topic"]
     rounds = int(runtime_cfg["rounds"])
@@ -258,6 +264,8 @@ def run_conversation(
             length_a,
             agent_name=name_a,
             session_dir=session_dir,
+            memory_lines_budget=memory_lines,
+            history_turns_budget=history_turns,
         )
         output_fn(f"\n{'=' * 60}")
         output_fn(f"  Round {round_num} - {name_a}")
@@ -292,6 +300,8 @@ def run_conversation(
             length_b,
             agent_name=name_b,
             session_dir=session_dir,
+            memory_lines_budget=memory_lines,
+            history_turns_budget=history_turns,
         )
         output_fn(f"\n{'=' * 60}")
         output_fn(f"  Round {round_num} - {name_b}")
@@ -308,8 +318,8 @@ def run_conversation(
         last_b = response_b
 
         if config.CONVERGENCE_CHECK:
-            mem_a = load_memory(agent_a_dir, config.MAX_MEMORY_LINES)
-            mem_b = load_memory(agent_b_dir, config.MAX_MEMORY_LINES)
+            mem_a = load_memory(agent_a_dir, memory_lines)
+            mem_b = load_memory(agent_b_dir, memory_lines)
             if check_convergence(mem_a, mem_b):
                 streak += 1
                 output_fn(f"\n>>> [Convergence streak: {streak}/{config.CONVERGENCE_ROUNDS}]")

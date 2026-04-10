@@ -274,6 +274,17 @@
           <input type="range" id="rounds-range" min="1" max="20" value="6">
           <span class="rounds-num" id="rounds-val">6</span>
         </div>
+        <label>Context budget</label>
+        <div class="row2">
+          <div>
+            <label>Memory lines</label>
+            <input type="number" id="memory-lines" min="1" max="50" value="10">
+          </div>
+          <div>
+            <label>History turns</label>
+            <input type="number" id="history-turns" min="1" max="20" value="4">
+          </div>
+        </div>
       </div>
 
       <!-- Agents -->
@@ -450,9 +461,11 @@
       const r = await fetch(`/api/project/settings?project=${enc(project)}`);
       const s = await r.json();
       document.getElementById("topic").value            = s.topic  ?? "";
-      document.getElementById("rounds-range").value     = s.rounds ?? 6;
-      document.getElementById("rounds-val").textContent = s.rounds ?? 6;
-      document.getElementById("backend").value          = s.backend ?? "ollama";
+      document.getElementById("rounds-range").value     = s.rounds        ?? 6;
+      document.getElementById("rounds-val").textContent = s.rounds        ?? 6;
+      document.getElementById("backend").value          = s.backend       ?? "ollama";
+      document.getElementById("memory-lines").value     = s.memory_lines  ?? 10;
+      document.getElementById("history-turns").value    = s.history_turns ?? 4;
       const na = s.name_a ?? "Agent A";
       const nb = s.name_b ?? "Agent B";
       document.getElementById("name-a").value = na;
@@ -628,8 +641,10 @@
     const payload = {
       project:    currentProject,
       topic:      document.getElementById("topic").value.trim(),
-      rounds:     document.getElementById("rounds-range").value,
-      backend:    document.getElementById("backend").value,
+      rounds:        document.getElementById("rounds-range").value,
+      backend:       document.getElementById("backend").value,
+      memory_lines:  parseInt(document.getElementById("memory-lines").value)  || 10,
+      history_turns: parseInt(document.getElementById("history-turns").value) || 4,
       name_a:     document.getElementById("name-a").value.trim(),
       model_a:    document.getElementById("model-a").value,
       identity_a: document.getElementById("identity-a").value,

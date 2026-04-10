@@ -26,19 +26,21 @@ from normalization import normalize_settings_for_ui
 PROJECTS_DIR = Path("projects")
 
 DEFAULT_SETTINGS: dict = {
-    "topic":      "Is AI a threat or an opportunity for society?",
-    "rounds":     6,
-    "backend":    "ollama",
-    "name_a":     "Agent A",
-    "model_a":    "",
-    "identity_a": "ent_viktor",
-    "language_a": "danish",
-    "length_a":   "medium",
-    "name_b":     "Agent B",
-    "model_b":    "",
-    "identity_b": "ent_maya",
-    "language_b": "danish",
-    "length_b":   "medium",
+    "topic":         "Is AI a threat or an opportunity for society?",
+    "rounds":        6,
+    "backend":       "ollama",
+    "memory_lines":  10,
+    "history_turns": 4,
+    "name_a":        "Agent A",
+    "model_a":       "",
+    "identity_a":    "ent_viktor",
+    "language_a":    "danish",
+    "length_a":      "medium",
+    "name_b":        "Agent B",
+    "model_b":       "",
+    "identity_b":    "ent_maya",
+    "language_b":    "danish",
+    "length_b":      "medium",
 }
 
 

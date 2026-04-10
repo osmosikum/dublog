@@ -10,6 +10,17 @@ Convention: every session that changes code, structure or working docs updates
 
 ## [Unreleased]
 
+### Added
+- `memory_lines` and `history_turns` are now runtime-configurable per session.
+  `DEFAULT_SETTINGS` in `projects.py` carries the defaults (10 and 4). The UI
+  exposes two number inputs under "Context budget" in the Conversation section.
+  Values persist to `settings.json` per project and are restored on project
+  switch. `run_agent` and convergence check both read the live values —
+  `config.MAX_MEMORY_LINES` and `config.MAX_HISTORY_TURNS` are now CLI-only
+  fallbacks, not runtime constants.
+
+Sign-off: Claude
+
 ### Fixed
 - `call_model()` in `model.py` now takes `backend` as an explicit first
   parameter instead of reading `config.BACKEND` at call time. `app.py` no
@@ -41,6 +52,9 @@ Sign-off: Claude
 - Seven new deferred candidates added to `FUTURE_PATCHES.md` from the MS6–MS10
   review (eval, hallucination detection, confidence scores, orchestrator
   extraction, token budgets, runtime behaviour metadata).
+- Five new deferred architectural robustness candidates added to `FUTURE_PATCHES.md` from the deep code review (API resilience, SSE logging, I/O caching, NLP validation, SSE UI pushing).
+
+Sign-off: Gemini
 
 ### Changed
 - `.agents/` role files upgraded from WIP examples to real operative docs with
