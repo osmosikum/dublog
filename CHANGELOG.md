@@ -5,13 +5,15 @@ Convention: every session that changes code, structure or working docs updates
 
 ## [Unreleased]
 ### Added
-- `.agents/` role entry points for Claude, Codex, an external reviewer, and
-  bounded sub-agents so routing now points to real repo files.
+- `.agents/` role entry points for Claude (`Keel`), Codex (`Drax`), Gemini
+  (`Vanta`), and bounded sub-agents so routing now points to real repo files.
 
 ### Changed
 - `AGENTS.md`, `CLAUDE.md`, and `.guides/project_control.md` now distinguish
   top-level agents from bounded sub-agents and keep shared docs with the
   designated scribe by default.
+- top-level role files now treat detailed responsibilities as WIP examples
+  while using stable codenames to distinguish the three main agents.
 - `README.md` now describes the current layered memory model, session artifacts,
   and agent-routing docs instead of the old flat `memory.md` layout.
 

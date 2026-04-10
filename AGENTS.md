@@ -14,11 +14,12 @@ updates aligned.
 
 - Top-level agents use the global contract plus one repo-specific role file
   under `.agents/`.
-- Codex: read this file, then `.agents/codex_builder.md`.
-- Claude Code: uses `CLAUDE.md` as its tool-native entry point and should stay
-  aligned with this file plus `.agents/claude_orchestrator.md`.
-- A third top-level agent or external model should use
-  `.agents/external_reviewer.md` unless explicitly assigned a different role.
+- Top-level agents use stable codenames as repo identifiers, not as persona
+  layers: `Keel` = Claude Code, `Drax` = Codex, `Vanta` = Gemini.
+- Codex (`Drax`): read this file, then `.agents/codex_builder.md`.
+- Claude Code (`Keel`): uses `CLAUDE.md` as its tool-native entry point and
+  should stay aligned with this file plus `.agents/claude_orchestrator.md`.
+- Gemini (`Vanta`): read this file, then `.agents/gemini_peer.md`.
 - Bounded sub-agents do not route through `AGENTS.md`; they receive only their
   assigned `.agents/sub-agents/*.md` entry point unless the parent agent
   explicitly expands scope.
@@ -65,7 +66,8 @@ updates aligned.
 - `.guides/scaling_architecture.md` describes the memory model, convergence
   upgrade path, and infrastructure decision points. Read it before working on
   memory or runtime.
-- `.agents/*.md` are role files for top-level agents.
+- `.agents/*.md` are role files for top-level agents, including the current
+  codename map for the main trio.
 - `.agents/sub-agents/*.md` are bounded entry points for spawned or
   task-specific agents.
 - `ROADMAP.md` is the active worklist.
@@ -101,8 +103,9 @@ These rules apply now:
 - Human: scope, priority, release, and stop.
 - Claude Code: orchestration, review, docs, and scribe by default.
 - Codex: builder and refactor by default.
-- Third top-level agent or external model: reviewer, tester, or specialist by
-  default unless explicitly promoted to writer.
+- Gemini: third top-level peer by default; exact responsibilities are still WIP
+  examples, but it currently stands in as reviewer, tester, or specialist
+  unless explicitly promoted to writer.
 - Bounded sub-agents: isolated workers for narrowly scoped implementation or
   review tasks.
 
@@ -140,7 +143,8 @@ Example:
 ```md
 ## [Unreleased]
 ### Added
-- `.agents/` role files for top-level routing.
+- `.agents/` role files for top-level routing, including codename labels for
+  the main trio.
 ### Docs
 - `AGENTS.md` and `CLAUDE.md` were synced.
 Sign-off: Codex

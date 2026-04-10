@@ -40,6 +40,8 @@ If you use multiple agents on the same day, keep it simple:
 
 - only one writer at a time on runtime code
 - be explicit about who is builder, reviewer, and scribe
+- use stable codenames for the main trio when needed in handoffs or notes:
+  `Keel` = Claude, `Drax` = Codex, `Vanta` = Gemini
 - top-level agents read the shared contract plus their `.agents/*.md` role file
 - bounded sub-agents get only one `.agents/sub-agents/*.md` entry point unless
   the parent explicitly expands scope
@@ -50,10 +52,10 @@ If you use multiple agents on the same day, keep it simple:
 
 Practical standard right now:
 
-- Claude Code = orchestrator, review, docs, and scribe
-- Codex = builder and refactor
-- third top-level agent = reviewer, tester, or specialist unless explicitly
-  promoted to writer
+- Claude Code (`Keel`) = orchestrator, review, docs, and scribe
+- Codex (`Drax`) = builder and refactor
+- Gemini (`Vanta`) = third top-level peer; exact role still WIP, currently
+  reviewer, tester, or specialist unless explicitly promoted to writer
 - you = scope, priority, release, and kill switch
 
 ## What should not go in Git?

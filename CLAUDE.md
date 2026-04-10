@@ -12,6 +12,8 @@ the current truth and the nearest direction without writing future architecture 
 ## Routing
 
 - Claude Code uses this file as its tool-native entry point.
+- Top-level codename map: `Keel` = Claude Code, `Drax` = Codex, `Vanta` =
+  Gemini. These are stable repo labels, not persona layers.
 - For top-level work, treat `AGENTS.md` as the shared contract and
   `.agents/claude_orchestrator.md` as Claude's repo-specific role file.
 - If Claude is started as a bounded sub-agent, do not load the full repo stack
@@ -98,7 +100,7 @@ dublog/
 |-- .agents/
 |   |-- claude_orchestrator.md
 |   |-- codex_builder.md
-|   |-- external_reviewer.md
+|   |-- gemini_peer.md
 |   `-- sub-agents/
 |       |-- bounded_worker.md
 |       `-- qa_reviewer.md
