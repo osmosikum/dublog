@@ -153,6 +153,26 @@ Content here is deliberately not active roadmap work yet.
     parameters require a second enforcement layer in the prompt builder.
     Revisit after MS10 when identity structure is stable.
 
+- [ ] [API] Robust JSON fallback in app.py
+  - Status: deferred
+  - Why later: the current `json.loads` direct call can crash the POST thread on Bad Request. Fix requires standardizing error responses.
+
+- [ ] [RUNTIME] SSE stream error logging
+  - Status: deferred
+  - Why later: the broad `except Exception: pass` in `_stream()` swallows real connection issues alongside expected client disconnects. Needs structured logging.
+
+- [ ] [MEMORY] Optimise init-time legacy migration
+  - Status: deferred
+  - Why later: `_migrate_legacy_memory()` currently hits the filesystem via `.exists()` on every single memory read/write. It should be cached at project-load to save I/O overhead as the project scales.
+
+- [ ] [VALIDATION] Context-aware loop and length detection
+  - Status: deferred
+  - Why later: `check_length()` breaks on abbreviations (e.g. "f.eks.") and `check_loop()` is vulnerable to punctuation differences. Better tokenisation/normalisation needed for more precise validation.
+
+- [ ] [UI] Push memory updates via SSE instead of polling
+  - Status: deferred
+  - Why later: the UI currently polls `/api/memory` and `/api/telemetry` every 4 seconds. Since an SSE connection is already open, the server should push state changes, lowering unnecessary network requests.
+
 ## Open design questions
 
 1. Should the first stable version only run one session at a time, or should multi-session support come in early?
