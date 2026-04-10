@@ -2,16 +2,15 @@ import os
 import requests
 
 
-def call_model(model: str, system_prompt: str, messages: list[dict]) -> str:
-    from config import BACKEND
-    if BACKEND == "ollama":
+def call_model(backend: str, model: str, system_prompt: str, messages: list[dict]) -> str:
+    if backend == "ollama":
         return _call_ollama(model, system_prompt, messages)
-    elif BACKEND == "lmstudio":
+    elif backend == "lmstudio":
         return _call_lmstudio(model, system_prompt, messages)
-    elif BACKEND == "claude":
+    elif backend == "claude":
         return _call_claude(model, system_prompt, messages)
     else:
-        raise ValueError(f"Unknown backend: {BACKEND}")
+        raise ValueError(f"Unknown backend: {backend}")
 
 
 def _call_ollama(model, system_prompt, messages):
@@ -36,7 +35,12 @@ def _call_lmstudio(model, system_prompt, messages):
 
 
 def _call_claude(model, system_prompt, messages):
-    import anthropic
+    try:
+        import anthropic
+    except ImportError:
+        raise RuntimeError(
+            "Claude backend requires the anthropic package: pip install anthropic"
+        )
     client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
     response = client.messages.create(
         model=model,

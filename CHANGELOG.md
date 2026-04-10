@@ -10,7 +10,30 @@ Convention: every session that changes code, structure or working docs updates
 
 ## [Unreleased]
 
+### Fixed
+- `call_model()` in `model.py` now takes `backend` as an explicit first
+  parameter instead of reading `config.BACKEND` at call time. `app.py` no
+  longer mutates `cfg.BACKEND` — the backend travels through `session_cfg`
+  → `run_conversation` → `run_agent` → `call_model` cleanly. Closes the
+  silent race condition that would corrupt concurrent or back-to-back sessions.
+- `_call_claude()` in `model.py` now raises a clear `RuntimeError` with
+  install instructions when the `anthropic` package is missing, instead of
+  surfacing a raw `ModuleNotFoundError`.
+- `setup_dirs()` in `main.py` now writes the full `runtime_cfg` to
+  `run_config.md` — model, identity, language, length, backend and rounds per
+  agent — making session replay possible without reading `settings.json`.
+- `/api/memory/a` and `/api/memory/b` in `app.py` now accept a `layer` query
+  param (`?layer=session` for L1, `?layer=archive` for L2, default: archive).
+  The UI memory panel auto-switches to L1 when a run starts and back to L2
+  when it ends. A toggle button lets the user flip manually.
+
 ### Added
+- `identity_chars` field added to `record_call()` in `telemetry.py` and to
+  every `telemetry.jsonl` entry. Measures how many characters the identity
+  block alone consumes. Shown as a new column in the debug panel.
+
+Sign-off: Claude
+
 - `.agents/` role entry points for Claude (`Keel`), Codex (`Drax`), Gemini
   (`Vanta`), and bounded sub-agents so routing now points to real repo files.
 - `ROADMAP.md` now contains MS6–MS10 (stability pass, context budget, dream

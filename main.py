@@ -22,7 +22,14 @@ from telemetry import record_call
 from validators import record_validation, validate_memory_entry, validate_response
 
 
-def setup_dirs(project_dir: Path, session_dir: Path, topic: str, project: str, session_id: str) -> None:
+def setup_dirs(
+    project_dir: Path,
+    session_dir: Path,
+    topic: str,
+    project: str,
+    session_id: str,
+    runtime_cfg: dict,
+) -> None:
     # Project-level memory persists across sessions.
     (project_dir / "agent_a").mkdir(parents=True, exist_ok=True)
     (project_dir / "agent_b").mkdir(parents=True, exist_ok=True)
@@ -56,11 +63,26 @@ def setup_dirs(project_dir: Path, session_dir: Path, topic: str, project: str, s
         f.write(f"**Date:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
         f.write(f"**Project:** {project}\n")
         f.write(f"**Session:** {session_id}\n")
-        f.write(f"**Topic:** {topic}\n")
+        f.write(f"**Topic:** {runtime_cfg.get('topic', topic)}\n")
+        f.write(f"**Rounds:** {runtime_cfg.get('rounds', '')}\n")
+        f.write(f"**Backend:** {runtime_cfg.get('backend', '')}\n\n")
+        f.write("## Agent A\n")
+        f.write(f"**Name:** {runtime_cfg.get('name_a', '')}\n")
+        f.write(f"**Model:** {runtime_cfg.get('model_a', '')}\n")
+        f.write(f"**Identity:** {runtime_cfg.get('identity_a', '')}\n")
+        f.write(f"**Language:** {runtime_cfg.get('language_a', '')}\n")
+        f.write(f"**Length:** {runtime_cfg.get('length_a', '')}\n\n")
+        f.write("## Agent B\n")
+        f.write(f"**Name:** {runtime_cfg.get('name_b', '')}\n")
+        f.write(f"**Model:** {runtime_cfg.get('model_b', '')}\n")
+        f.write(f"**Identity:** {runtime_cfg.get('identity_b', '')}\n")
+        f.write(f"**Language:** {runtime_cfg.get('language_b', '')}\n")
+        f.write(f"**Length:** {runtime_cfg.get('length_b', '')}\n")
 
 
 def run_agent(
     agent_dir: Path,
+    backend: str,
     model: str,
     other_name: str,
     other_response: str,
@@ -76,6 +98,7 @@ def run_agent(
 ) -> str:
     ident = load_identity(identity_slug)
     memory = load_memory(agent_dir, config.MAX_MEMORY_LINES)
+    identity_chars = len(ident["content"])
     system_prompt = build_system_prompt(ident["content"], memory, language, length)
     messages = build_user_message(
         topic=topic,
@@ -92,7 +115,7 @@ def run_agent(
     history_turns = len(history[-(config.MAX_HISTORY_TURNS * 2):]) // 2
 
     t0 = time.monotonic()
-    response = call_model(model, system_prompt, messages)
+    response = call_model(backend, model, system_prompt, messages)
     duration_s = time.monotonic() - t0
 
     record_call(
@@ -101,6 +124,7 @@ def run_agent(
         agent=agent_name,
         model=model,
         prompt_chars=prompt_chars,
+        identity_chars=identity_chars,
         memory_lines=memory_lines,
         history_turns=history_turns,
         output_chars=len(response),
@@ -159,6 +183,7 @@ def run_conversation(
     if session_cfg is None:
         session_cfg = {}
 
+    backend = session_cfg.get("backend", config.BACKEND)
     runtime_cfg = normalize_session_cfg({
         "topic": session_cfg.get("topic", config.TOPIC),
         "rounds": session_cfg.get("rounds", config.ROUNDS),
@@ -173,6 +198,7 @@ def run_conversation(
         "language_b": session_cfg.get("language_b", config.LANGUAGE_B),
         "length_b": session_cfg.get("length_b", config.LENGTH_B),
     })
+    runtime_cfg["backend"] = backend
 
     topic = runtime_cfg["topic"]
     rounds = int(runtime_cfg["rounds"])
@@ -200,7 +226,7 @@ def run_conversation(
     output_fn(f">>> Rounds:   {rounds}")
     output_fn(f">>> {name_a} [{model_a}]  vs  {name_b} [{model_b}]\n")
 
-    setup_dirs(project_dir, session_dir, topic, project, session_id)
+    setup_dirs(project_dir, session_dir, topic, project, session_id, runtime_cfg)
 
     history_a: list[dict] = []
     history_b: list[dict] = []
@@ -219,6 +245,7 @@ def run_conversation(
 
         response_a = run_agent(
             agent_a_dir,
+            backend,
             model_a,
             name_b,
             last_b,
@@ -252,6 +279,7 @@ def run_conversation(
 
         response_b = run_agent(
             agent_b_dir,
+            backend,
             model_b,
             name_a,
             last_a,

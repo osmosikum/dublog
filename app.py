@@ -169,12 +169,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def _get_memory(self, agent: str):
         project = self._qp.get("project", ["default"])[0]
-        base = Path("projects") / project / agent
-        # MS4: primary file is archive.md (L2). Fall back to legacy memory.md
-        # for projects that have not yet been migrated by a first run.
-        path = base / "archive.md"
-        if not path.exists():
-            path = base / "memory.md"
+        layer   = self._qp.get("layer", ["archive"])[0]
+        base    = Path("projects") / project / agent
+        if layer == "session":
+            path = base / "session_memory.md"
+        else:
+            # MS4: primary file is archive.md (L2). Fall back to legacy memory.md
+            # for projects that have not yet been migrated by a first run.
+            path = base / "archive.md"
+            if not path.exists():
+                path = base / "memory.md"
         text = path.read_text(encoding="utf-8").strip() if path.exists() else ""
         body = text.encode("utf-8")
         self.send_response(200)
@@ -235,6 +239,9 @@ class Handler(BaseHTTPRequestHandler):
 
         body = self._read_body()
 
+        import config as cfg
+        from projects import create_session, save_settings
+
         session_cfg = {
             "topic": body.get("topic", ""),
             "rounds": body.get("rounds", 6),
@@ -248,14 +255,11 @@ class Handler(BaseHTTPRequestHandler):
             "identity_b": body.get("identity_b", "ent_leon"),
             "language_b": body.get("language_b", "danish"),
             "length_b": body.get("length_b", "medium"),
+            "backend": body.get("backend", cfg.BACKEND),
         }
         project = body.get("project", "default")
 
-        import config as cfg
-        from projects import create_session, save_settings
-
-        cfg.BACKEND = body.get("backend", cfg.BACKEND)
-        save_settings(project, {**session_cfg, "backend": body.get("backend", cfg.BACKEND)})
+        save_settings(project, session_cfg)
 
         session_id, session_dir = create_session(project)
         session = session_manager.start(session_id, session_dir)

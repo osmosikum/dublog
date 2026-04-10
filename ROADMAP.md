@@ -285,57 +285,53 @@ Purpose: Turn the current role split into concrete entry-point docs for top-leve
 
 ## Milestone 6 — Stability pass
 
-Status: todo
+Status: done
 Purpose: Fix four known structural problems before anything new is built.
 A shaky foundation makes every subsequent milestone harder.
 
-- [ ] [FIX] Pass backend through session_cfg instead of reading global config.BACKEND
-  - Status: todo
+- [x] [FIX] Pass backend through session_cfg instead of reading global config.BACKEND
+  - Status: done
   - Why: `call_model()` reads `config.BACKEND` as a module-level constant.
     If the UI sends a different backend, it has no effect unless `config.BACKEND`
     is mutated — fragile, breaks if concurrent sessions are ever added.
-  - Fix: add `backend` as explicit parameter to `call_model(backend, model, ...)`.
-    Read it from `session_cfg` in `run_conversation`. Remove the global read.
-  - Done when: backend selection in the UI provably controls which adapter is called,
-    verified by switching between Ollama and Claude in the same app instance.
+  - Fix: `backend` is now an explicit first parameter on `call_model(backend, model, ...)`.
+    Read from `session_cfg` in `run_conversation`, passed down through `run_agent`.
+    `app.py` no longer mutates `cfg.BACKEND`.
+  - Done when: backend selection in the UI provably controls which adapter is called ✓
 
-- [ ] [FIX] Expose L1 session memory in the UI during a run
-  - Status: todo
+- [x] [FIX] Expose L1 session memory in the UI during a run
+  - Status: done
   - Why: `/api/memory/a` and `/api/memory/b` serve `archive.md` (L2) only.
     During an active session the interesting memory is `session_memory.md` (L1).
-  - Fix: extend `/api/memory/<agent>` with a `layer` query param
-    (`?layer=session` for L1, `?layer=archive` for L2, default: both).
-    Add a tab or toggle in the UI memory panel.
-  - Done when: the user can see L1 entries updating in real time during a run.
+  - Fix: `/api/memory/<agent>` now accepts `?layer=session` (L1) or `?layer=archive`
+    (L2, default). UI auto-switches to L1 on run start, L2 on run end. Manual toggle button added.
+  - Done when: the user can see L1 entries updating in real time during a run ✓
 
-- [ ] [FIX] Write full agent config to run_config.md
-  - Status: todo
-  - Why: `run_config.md` stores topic, project, session id and date — but not
-    model, identity, language or length per agent. Session replay is impossible
-    without this.
-  - Fix: write the full `runtime_cfg` dict to `run_config.md` at session start.
+- [x] [FIX] Write full agent config to run_config.md
+  - Status: done
+  - Why: `run_config.md` stored topic, project, session id and date — but not
+    model, identity, language or length per agent. Session replay was impossible.
+  - Fix: `setup_dirs()` now accepts `runtime_cfg` and writes all fields
+    (backend, rounds, model/identity/language/length per agent) to `run_config.md`.
   - Done when: a saved `run_config.md` contains everything needed to reproduce
-    the exact run without reading settings.json.
+    the exact run without reading settings.json ✓
 
-- [ ] [FIX] Fail clearly when Claude backend is selected without anthropic installed
-  - Status: todo
-  - Why: `_call_claude` imports `anthropic` at call time — the user gets a raw
+- [x] [FIX] Fail clearly when Claude backend is selected without anthropic installed
+  - Status: done
+  - Why: `_call_claude` imported `anthropic` at call time — the user got a raw
     `ModuleNotFoundError` with no context.
-  - Fix: explicit check at top of `_call_claude` with a clear message:
+  - Fix: `try/except ImportError` at top of `_call_claude` with a clear message:
     "Claude backend requires the anthropic package: pip install anthropic"
-  - Done when: selecting Claude backend without the package gives a readable
-    error in the UI instead of a traceback.
+  - Done when: selecting Claude backend without the package gives a readable error ✓
 
-- [ ] [TELEMETRY] Add identity_chars to telemetry record
-  - Status: todo
-  - Why: `prompt_chars` is logged but does not reveal how much of the budget is
+- [x] [TELEMETRY] Add identity_chars to telemetry record
+  - Status: done
+  - Why: `prompt_chars` was logged but did not reveal how much of the budget is
     consumed by the identity prompt alone. On small models the identity can
     silently eat 60-70% of the effective context window.
-  - Fix: measure `len(system_prompt)` before and after identity injection in
-    `build_system_prompt`. Pass `identity_chars` to `record_call` and include
-    it in `telemetry.jsonl`. Show it in the debug panel.
-  - Done when: the telemetry panel shows identity_chars per call.
-  - Note: char counts, not tokens. A tokenizer dependency is not worth it yet.
+  - Fix: `len(ident["content"])` measured in `run_agent`, passed as `identity_chars`
+    to `record_call`, written to `telemetry.jsonl`. New column in the debug panel.
+  - Done when: the telemetry panel shows identity_chars per call ✓
 
 ## Milestone 7 — Context budget as runtime config
 

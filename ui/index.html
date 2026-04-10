@@ -370,7 +370,7 @@
             <thead>
               <tr>
                 <th>Rnd</th><th>Agent</th><th>Model</th>
-                <th>Prompt</th><th>Mem lines</th><th>Hist turns</th>
+                <th>Prompt</th><th>Identity</th><th>Mem lines</th><th>Hist turns</th>
                 <th>Output</th><th>Time (s)</th>
               </tr>
             </thead>
@@ -380,13 +380,24 @@
       </div>
 
       <div class="memory-bar">
-        <div class="mem-col">
-          <div class="mem-title mem-a" id="mem-title-a">Agent A — Memory</div>
-          <div class="mem-content mem-empty" id="mem-a">(no entries yet)</div>
+        <div style="display:flex;align-items:center;gap:6px;width:100%;margin-bottom:5px;">
+          <span style="font-size:10px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;color:var(--muted);">Memory</span>
+          <button id="mem-layer-btn" onclick="toggleMemLayer()"
+            style="margin-left:auto;background:none;border:1px solid var(--border);border-radius:4px;color:var(--muted);font-size:10px;padding:1px 7px;cursor:pointer;font-family:inherit;transition:color 0.15s,border-color 0.15s;"
+            onmouseover="this.style.color='var(--text)';this.style.borderColor='var(--text)'"
+            onmouseout="this.style.color='var(--muted)';this.style.borderColor='var(--border)'">
+            L2 Archive
+          </button>
         </div>
-        <div class="mem-col">
-          <div class="mem-title mem-b" id="mem-title-b">Agent B — Memory</div>
-          <div class="mem-content mem-empty" id="mem-b">(no entries yet)</div>
+        <div style="display:flex;gap:24px;width:100%;">
+          <div class="mem-col">
+            <div class="mem-title mem-a" id="mem-title-a">Agent A</div>
+            <div class="mem-content mem-empty" id="mem-a">(no entries yet)</div>
+          </div>
+          <div class="mem-col">
+            <div class="mem-title mem-b" id="mem-title-b">Agent B</div>
+            <div class="mem-content mem-empty" id="mem-b">(no entries yet)</div>
+          </div>
         </div>
       </div>
     </div>
@@ -687,10 +698,12 @@
       btn.textContent = "⏹ Stop";
       btn.className   = "btn btn-stop";
       btn.disabled    = false;
+      setMemLayer("session");
     } else {
       btn.textContent = "▶ Run conversation";
       btn.className   = "btn btn-run";
       btn.disabled    = false;
+      setMemLayer("archive");
     }
     dot.className   = "dot" + (state ? " running" : "");
     txt.textContent = state ? "Running..." : "Ready";
@@ -749,6 +762,7 @@
           <td class="${cls}">${ag}</td>
           <td class="td-num">${row.model ?? ""}</td>
           <td>${row.prompt_chars?.toLocaleString() ?? "–"}</td>
+          <td>${row.identity_chars?.toLocaleString() ?? "–"}</td>
           <td>${row.memory_lines ?? "–"}</td>
           <td>${row.history_turns ?? "–"}</td>
           <td>${row.output_chars?.toLocaleString() ?? "–"}</td>
@@ -765,11 +779,27 @@
   }
 
   // ── Memory ─────────────────────────────────────────────────────────────────
+  let memLayer = "archive";
+
+  function toggleMemLayer() {
+    memLayer = memLayer === "archive" ? "session" : "archive";
+    document.getElementById("mem-layer-btn").textContent =
+      memLayer === "session" ? "L1 Session" : "L2 Archive";
+    pollMemory();
+  }
+
+  function setMemLayer(layer) {
+    memLayer = layer;
+    document.getElementById("mem-layer-btn").textContent =
+      layer === "session" ? "L1 Session" : "L2 Archive";
+  }
+
   async function pollMemory() {
     const p = enc(currentProject);
+    const l = enc(memLayer);
     const [ra, rb] = await Promise.all([
-      fetch(`/api/memory/a?project=${p}`).then(r => r.ok ? r.text() : null),
-      fetch(`/api/memory/b?project=${p}`).then(r => r.ok ? r.text() : null),
+      fetch(`/api/memory/a?project=${p}&layer=${l}`).then(r => r.ok ? r.text() : null),
+      fetch(`/api/memory/b?project=${p}&layer=${l}`).then(r => r.ok ? r.text() : null),
     ]).catch(() => [null, null]);
     setMemPanel("mem-a", ra);
     setMemPanel("mem-b", rb);
