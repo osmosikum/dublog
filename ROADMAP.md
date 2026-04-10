@@ -280,3 +280,268 @@ Purpose: Turn the current role split into concrete entry-point docs for top-leve
   - Why: new workflow rules must not live in one file only
   - Output: `AGENTS.md`, `CLAUDE.md`, `.guides/project_control.md`, and `README.md` updated to reflect routing and scribe ownership
   - Done when: the same routing rules can be read from the global contract, Claude's entry point, the short project guide, and the user-facing intro
+
+---
+
+## Milestone 6 — Stability pass
+
+Status: todo
+Purpose: Fix four known structural problems before anything new is built.
+A shaky foundation makes every subsequent milestone harder.
+
+- [ ] [FIX] Pass backend through session_cfg instead of reading global config.BACKEND
+  - Status: todo
+  - Why: `call_model()` reads `config.BACKEND` as a module-level constant.
+    If the UI sends a different backend, it has no effect unless `config.BACKEND`
+    is mutated — fragile, breaks if concurrent sessions are ever added.
+  - Fix: add `backend` as explicit parameter to `call_model(backend, model, ...)`.
+    Read it from `session_cfg` in `run_conversation`. Remove the global read.
+  - Done when: backend selection in the UI provably controls which adapter is called,
+    verified by switching between Ollama and Claude in the same app instance.
+
+- [ ] [FIX] Expose L1 session memory in the UI during a run
+  - Status: todo
+  - Why: `/api/memory/a` and `/api/memory/b` serve `archive.md` (L2) only.
+    During an active session the interesting memory is `session_memory.md` (L1).
+  - Fix: extend `/api/memory/<agent>` with a `layer` query param
+    (`?layer=session` for L1, `?layer=archive` for L2, default: both).
+    Add a tab or toggle in the UI memory panel.
+  - Done when: the user can see L1 entries updating in real time during a run.
+
+- [ ] [FIX] Write full agent config to run_config.md
+  - Status: todo
+  - Why: `run_config.md` stores topic, project, session id and date — but not
+    model, identity, language or length per agent. Session replay is impossible
+    without this.
+  - Fix: write the full `runtime_cfg` dict to `run_config.md` at session start.
+  - Done when: a saved `run_config.md` contains everything needed to reproduce
+    the exact run without reading settings.json.
+
+- [ ] [FIX] Fail clearly when Claude backend is selected without anthropic installed
+  - Status: todo
+  - Why: `_call_claude` imports `anthropic` at call time — the user gets a raw
+    `ModuleNotFoundError` with no context.
+  - Fix: explicit check at top of `_call_claude` with a clear message:
+    "Claude backend requires the anthropic package: pip install anthropic"
+  - Done when: selecting Claude backend without the package gives a readable
+    error in the UI instead of a traceback.
+
+- [ ] [TELEMETRY] Add identity_chars to telemetry record
+  - Status: todo
+  - Why: `prompt_chars` is logged but does not reveal how much of the budget is
+    consumed by the identity prompt alone. On small models the identity can
+    silently eat 60-70% of the effective context window.
+  - Fix: measure `len(system_prompt)` before and after identity injection in
+    `build_system_prompt`. Pass `identity_chars` to `record_call` and include
+    it in `telemetry.jsonl`. Show it in the debug panel.
+  - Done when: the telemetry panel shows identity_chars per call.
+  - Note: char counts, not tokens. A tokenizer dependency is not worth it yet.
+
+## Milestone 7 — Context budget as runtime config
+
+Status: todo
+Purpose: Make MAX_MEMORY_LINES and MAX_HISTORY_TURNS adjustable per session
+instead of compile-time constants.
+
+Design note: start with two controls (lines + turns). Do not add weight
+distribution yet — let the telemetry from MS6 show if simple counts are
+insufficient.
+
+- [ ] [ARCH] Add context budget fields to session_cfg
+  - Status: todo
+  - Why: the two constants live only in `config.py` and cannot be changed per
+    session without editing a file.
+  - Fix: add `memory_lines` and `history_turns` to the session_cfg schema.
+    Fall back to `config.MAX_MEMORY_LINES` / `config.MAX_HISTORY_TURNS` if absent.
+  - Done when: `run_conversation` reads budget from session_cfg, not from config.
+
+- [ ] [UI] Add budget controls to the run panel
+  - Status: todo
+  - Why: the user should adjust the budget without touching code.
+  - Fix: two number inputs (or sliders) — "Memory lines" and "History turns".
+    Include in the POST body to `/api/run`.
+  - Done when: changing the value in the UI changes what the model receives,
+    visible in the telemetry panel.
+
+- [ ] [PERSISTENCE] Save budget settings to settings.json per project
+  - Status: todo
+  - Why: the user should not re-enter budget values on every run.
+  - Fix: include budget values in `save_settings` / `load_settings`.
+  - Done when: reopening a project restores the last-used budget values.
+
+## Milestone 8 — Dream Cycle v0
+
+Status: todo
+Purpose: Add a background process that compresses L2 (archive) after a session
+ends. The first step toward memory that improves over time instead of just
+growing.
+
+Design constraints:
+- The dream cycle must NEVER run on the critical path. Fire and forget.
+- The original archive must be backed up before any compression attempt.
+- If the dream fails, the original is restored and the session is still
+  marked done. The user must never lose memory because of a dream error.
+
+- [ ] [ARCH] Define the dream cycle contract
+  - Status: todo
+  - Why: input/output contract must be explicit before writing code.
+  - Contract:
+    - Input: agent's `archive.md` (L2) with N entries
+    - Trigger: when L2 entry count exceeds threshold (default: 30)
+    - Backup: `archive.md` -> `archive.bak.md` before any write — always
+    - Execution: `threading.Thread(daemon=True)` — fire and forget
+    - Output: compressed `archive.md` with fewer, stronger entries
+    - Failure: exception caught -> original restored from backup ->
+      error written to `session_dir/dream_errors.log` -> session stays `done`
+    - Max compression ratio: input entries / 5 (30 entries -> max 6 output)
+  - Done when: contract is documented in `memory.py` module docstring and the
+    backup/restore path is explicitly tested by triggering a deliberate failure.
+
+- [ ] [RUNTIME] Implement dream_cycle() in memory.py
+  - Status: todo
+  - Why: L2 grows without bound. Long archives reduce prompt quality because
+    the budget cap cuts arbitrarily from the top.
+  - Fix: `dream_cycle(agent_dir, model, threshold=30)`:
+    1. Read L2. If entry count < threshold, return early.
+    2. Write `archive.bak.md`.
+    3. Call model with compression prompt.
+    4. Validate output (non-empty, at least 1 line).
+    5. If valid: overwrite `archive.md`, delete `archive.bak.md`.
+    6. If invalid or exception: restore from backup, log to dream_errors.log.
+  - Done when: L2 exceeding 30 entries produces a shorter archive. A forced
+    failure restores the original correctly.
+
+- [ ] [UI] Echo dream cycle result to run output
+  - Status: todo
+  - Why: the user should know the dream ran and what it did.
+  - Fix: enqueue a line to session output on completion:
+    ">>> [Dream] Viktor: compressed 32 -> 6 entries"
+    or ">>> [Dream] Viktor: failed — original restored. See dream_errors.log"
+  - Done when: both success and failure paths produce visible output.
+
+## Milestone 9 — Tool Layer v0
+
+Status: todo
+Purpose: Give agents the ability to act, not only respond.
+One tool to start with. Architecture must support adding more tools without
+rewriting the call loop. Tools are opt-in.
+
+Design constraints:
+- Max 1 tool call per turn per agent. Extra `[TOOL]` tags logged and ignored.
+- Tool calls validated against allowlist before execution.
+- Paths passed to file_read validated against allowed directory list.
+
+- [ ] [ARCH] Define tool call protocol
+  - Status: todo
+  - Why: agents need a consistent way to signal tool use.
+  - Protocol: `[TOOL]: <tool_name> | <argument>` in response (same pattern as
+    `[MEMORY]:`). Orchestrator extracts after agent responds, executes, injects
+    result as system note in next round.
+  - Guardrails: max 1 per turn, allowlist-only, unknown tool logged and skipped,
+    result injected as `[TOOL RESULT]: <tool_name> returned: <content>`.
+  - Done when: protocol documented in `tools.py` docstring and `main.py` has
+    a stub `extract_tool_tag()`.
+
+- [ ] [RUNTIME] Implement file_read tool in tools.py
+  - Status: todo
+  - Why: file reading is the safest first tool — read-only, no side effects.
+  - Fix: `tool_file_read(path, allowed_dirs)` in new `tools.py`.
+    Resolve path, check inside `allowed_dirs` (default: `projects/`).
+    Content capped at 2000 chars with truncation notice.
+    `TOOL_REGISTRY = {"file_read": tool_file_read}`.
+  - Done when: an agent can use `[TOOL]: file_read | <path>` and receive content.
+    Path traversal attempts rejected cleanly.
+
+- [ ] [RUNTIME] Wire tool extraction into run_conversation()
+  - Status: todo
+  - Why: tool calls must be intercepted between agent response and next round.
+  - Fix: after each `run_agent()`, call `extract_tool_tag(response)`.
+    Look up in TOOL_REGISTRY, execute with guardrails, inject result into
+    messages for opposing agent's next turn. Log to `telemetry.jsonl`.
+  - Done when: a tool call in round 2 produces a result visible in round 3.
+
+- [ ] [UI] Show tool calls and results in run output
+  - Status: todo
+  - Why: tool activity must be visible, not silent.
+  - Fix: echo to SSE stream:
+    ">>> [TOOL] Viktor called file_read -> 847 chars returned"
+    ">>> [TOOL WARN] Janus attempted unknown tool: web_search — skipped"
+  - Done when: both successful and blocked calls appear in the UI.
+
+## Milestone 10 — Identity-Bound Memory
+
+Status: todo
+Purpose: Move memory from slot-bound (agent_a / agent_b) to identity-bound
+(ent_viktor / ent_janus). Viktor's memory follows Viktor across sessions —
+not the chair he sat in. Project isolation preserved in full.
+
+New directory structure:
+```
+projects/<project>/
+    identities/
+        ent_viktor/
+            session_memory.md
+            archive.md
+            permanent.md
+        ent_janus/
+            session_memory.md
+            archive.md
+            permanent.md
+    sessions/<session_id>/
+        conversation.md
+        run_config.md
+        telemetry.jsonl
+        validation.jsonl
+        dream_errors.log
+```
+
+The `agent_a/` and `agent_b/` directories are retired.
+
+- [ ] [ARCH] Update setup_dirs() to create identity directories
+  - Status: todo
+  - Why: `setup_dirs` creates `agent_a/` and `agent_b/`. It must instead
+    create `identities/<slug>/` per participating identity.
+  - Done when: a new project produces `identities/ent_viktor/` not `agent_a/`.
+
+- [ ] [RUNTIME] Update run_conversation() to resolve agent_dir from identity slug
+  - Status: todo
+  - Why: `agent_a_dir = project_dir / "agent_a"` binds memory to slot.
+    Must become `project_dir / "identities" / identity_slug`.
+  - Done when: swapping identity A gives the new identity its own clean memory.
+
+- [ ] [COMPAT] Migrate existing agent_a / agent_b directories on first load
+  - Status: todo
+  - Why: existing projects have memory under `agent_a/` and `agent_b/`.
+  - Fix: on project load, if `agent_a/` exists and `identities/` does not,
+    read `settings.json` for identity slugs, rename accordingly.
+    Unknown slug -> `identities/unknown_a/` with warning.
+  - Done when: existing project survives first run with memory intact.
+
+- [ ] [APP] Update /api/memory endpoints for identity-based paths
+  - Status: todo
+  - Why: `/api/memory/a` and `/api/memory/b` hardcode the slot path.
+  - Fix: new signature: `/api/memory?identity=<slug>&project=<name>&layer=archive`.
+  - Done when: memory panel shows the correct identity's memory regardless
+    of which slot it occupies.
+
+- [ ] [DOCS] Update CLAUDE.md structure tree and scaling_architecture.md
+  - Status: todo
+  - Why: both docs describe `agent_a/` explicitly.
+  - Done when: both reflect the identity-bound layout and migration rule.
+
+---
+
+## Natural build order
+
+```
+MS6  Fix what is broken — make identity size visible via telemetry
+  |
+MS7  Make context budget adjustable per session
+  |
+MS8  Dream Cycle v0 — memory improves instead of just growing
+  |
+MS9  Tool Layer v0 — agents that act, not just respond
+  |
+MS10 Identity-Bound Memory — the structural overhaul
+     (last because it touches every file that touches memory)
+```

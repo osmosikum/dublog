@@ -107,10 +107,6 @@ Content here is deliberately not active roadmap work yet.
   - Status: deferred
   - Why later: the current word-overlap heuristic is a correct first approximation; LLM-scored semantic agreement becomes valuable when heuristic produces too many false positives
 
-- [ ] [RUNTIME] Circuit breaker for response loops (C6 pattern)
-  - Status: deferred
-  - Why later: adds hash-based exact loop detection and semantic similarity check on top of the existing convergence rounds counter; good MS5+ candidate
-
 - [ ] [RUNTIME] Budget kill switch (C1 extension)
   - Status: deferred
   - Why later: "stop if session exceeds N model calls or costs > threshold" — useful once model costs or local resource limits become a practical concern; the stop_event pattern is already in place so the wiring is simple
@@ -122,6 +118,40 @@ Content here is deliberately not active roadmap work yet.
 - [ ] [MEMORY] Agent drift detection via embedding baseline (A1 pattern)
   - Status: deferred
   - Why later: embeddings add a dependency; useful when an agent's voice drifts measurably from its identity baseline across rounds; augments the current language heuristic with a semantic dimension
+
+- [ ] [EVAL] Response quality check and self-critique pass
+  - Status: deferred
+  - Why later: a critic pass (second model call reviewing the first response)
+    adds latency and cost. Relevant for small local models that hallucinate
+    more. Worth it when output quality becomes the bottleneck.
+
+- [ ] [EVAL] Hallucination detection heuristic
+  - Status: deferred
+  - Why later: requires a reference corpus or a second LLM pass. No clean
+    lightweight implementation at current scale.
+
+- [ ] [MEMORY] Confidence score per archive entry
+  - Status: deferred
+  - Why later: requires model self-scoring (another LLM call) or proxies (age,
+    repetition count, source round). Revisit after dream cycle proves its value.
+
+- [ ] [ARCH] Orchestrator extraction to orchestrator.py
+  - Status: deferred
+  - Why later: `run_conversation` in main.py is already the orchestrator.
+    Extract when the file grows large enough that the split is obviously
+    worth the merge conflicts. May become relevant during MS9 tool wiring.
+
+- [ ] [CONTEXT] Token-level budget tracking
+  - Status: deferred
+  - Why later: char counts are a sufficient proxy until a model behaves
+    unexpectedly despite reasonable budgets. A tokenizer dependency (tiktoken
+    or equivalent) is a real cost — only add it when the char proxy fails.
+
+- [ ] [IDENTITY] Runtime behaviour metadata (aggressiveness, verbosity, tool_usage_bias)
+  - Status: deferred
+  - Why later: identity prompt text already controls behaviour. Numeric
+    parameters require a second enforcement layer in the prompt builder.
+    Revisit after MS10 when identity structure is stable.
 
 ## Open design questions
 

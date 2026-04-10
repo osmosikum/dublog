@@ -101,11 +101,10 @@ These rules apply now:
 ## Current Role Split
 
 - Human: scope, priority, release, and stop.
-- Claude Code: orchestration, review, docs, and scribe by default.
-- Codex: builder and refactor by default.
-- Gemini: third top-level peer by default; exact responsibilities are still WIP
-  examples, but it currently stands in as reviewer, tester, or specialist
-  unless explicitly promoted to writer.
+- Claude Code (`Keel`): orchestration, review, docs, and scribe by default.
+- Codex (`Drax`): builder and refactor by default.
+- Gemini (`Vanta`): reviewer, brainstormer, and specialist by default.
+  Read-only unless explicitly promoted to writer for a bounded task.
 - Bounded sub-agents: isolated workers for narrowly scoped implementation or
   review tasks.
 
@@ -145,8 +144,8 @@ Example:
 ### Added
 - `.agents/` role files for top-level routing, including codename labels for
   the main trio.
-### Docs
-- `AGENTS.md` and `CLAUDE.md` were synced.
+### Changed
+- `AGENTS.md` and `CLAUDE.md` synced after routing update.
 Sign-off: Codex
 ```
 

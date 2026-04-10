@@ -183,12 +183,15 @@ When Claude delegates:
 
 ## Changelog Contract
 
-Use `CHANGELOG.md` as actual history, not as a wishlist.
+Use `CHANGELOG.md` as actual history, not as a wishlist. Format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `Added` for new files, flows, or features
-- `Changed` for changed behavior or structure
+- `Changed` for changed behavior, structure, or documentation
 - `Fixed` for bug fixes
-- `Docs` for documentation or workflow rules
+- `Deprecated` for features marked for removal
+- `Removed` for features or files deleted
+- `Security` for vulnerability patches
 
 For every real change, `[Unreleased]` must be updated, and the session notes
 must end with a clear sign-off line.
@@ -199,8 +202,7 @@ Example:
 ## [Unreleased]
 ### Changed
 - Runtime became project-aware in `main.py`.
-### Docs
-- `ROADMAP.md` was updated to the new milestone structure.
+- `ROADMAP.md` updated to the new milestone structure.
 Sign-off: Claude
 ```
 

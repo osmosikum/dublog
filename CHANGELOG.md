@@ -1,31 +1,50 @@
 # Changelog
 
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 Convention: every session that changes code, structure or working docs updates
 `[Unreleased]` and ends with `Sign-off: Claude` or `Sign-off: Codex`.
 
 ## [Unreleased]
+
 ### Added
 - `.agents/` role entry points for Claude (`Keel`), Codex (`Drax`), Gemini
   (`Vanta`), and bounded sub-agents so routing now points to real repo files.
+- `ROADMAP.md` now contains MS6–MS10 (stability pass, context budget, dream
+  cycle, tool layer, identity-bound memory).
+- Seven new deferred candidates added to `FUTURE_PATCHES.md` from the MS6–MS10
+  review (eval, hallucination detection, confidence scores, orchestrator
+  extraction, token budgets, runtime behaviour metadata).
 
 ### Changed
+- `.agents/` role files upgraded from WIP examples to real operative docs with
+  concrete responsibilities, working rules, and output definitions. Codenames
+  (Keel, Drax, Vanta) are now the primary identifiers.
+- `CHANGELOG.md` reformatted to follow Keep a Changelog v1.1.0: version
+  headers without `v` prefix, standard categories only (`### Docs` retired
+  in favour of `### Changed`), KaC/SemVer header added.
+- `CLAUDE.md` and `AGENTS.md` changelog contract updated to use the six
+  standard Keep a Changelog categories instead of custom `### Docs`.
+- `AGENTS.md` role split now uses codenames inline and marks Vanta's
+  responsibilities as concrete rather than WIP.
 - `AGENTS.md`, `CLAUDE.md`, and `.guides/project_control.md` now distinguish
   top-level agents from bounded sub-agents and keep shared docs with the
   designated scribe by default.
-- top-level role files now treat detailed responsibilities as WIP examples
-  while using stable codenames to distinguish the three main agents.
 - `README.md` now describes the current layered memory model, session artifacts,
   and agent-routing docs instead of the old flat `memory.md` layout.
-
-### Docs
-- `.guides/tri_agent_setup.md` was rewritten as a repo-specific routing baseline
+- `.guides/tri_agent_setup.md` rewritten as a repo-specific routing baseline
   for `dublog`.
 - `ROADMAP.md` now records the agent-routing baseline as completed work.
-Sign-off: Codex
+- Resolved circuit breaker item removed from `FUTURE_PATCHES.md` (done in MS5).
+
+Sign-off: Claude
 
 ---
 
-## [v0.1.0] - 2026-04-10
+## [0.1.0] - 2026-04-10
 
 First governed release. Clean session architecture, observability, output contracts,
 layered memory, and lifecycle hardening — built across MS0–MS5.
@@ -91,7 +110,7 @@ Sign-off: Claude
 The entries below predate the MS0 governance baseline. They are kept for
 traceability but the versioning restarts at v0.1.0.
 
-## [v1.2.0] - 2026-04-08
+## [1.2.0] - 2026-04-08
 ### Added
 - `identities/` directory — modular persona files with YAML-like frontmatter (`name`, `language`, `length`)
 - Pre-installed identities: Skeptikeren, Optimisten, Moderatoren, Djaevlens Advokat
@@ -115,7 +134,7 @@ traceability but the versioning restarts at v0.1.0.
 - `/api/memory/a` and `/api/memory/b` are now project-aware via `?project=` query param
 - Backend switch in UI correctly reloads models from the selected backend
 
-## [v1.1.0] - 2026-04-08
+## [1.1.0] - 2026-04-08
 ### Added
 - `app.py` — web server (stdlib `http.server` + `ThreadingMixIn`) on port 7842
 - `ui/index.html` — single-file frontend with dark theme, live SSE output and memory panel
@@ -127,7 +146,7 @@ traceability but the versioning restarts at v0.1.0.
 - `main.py` refactored: all logic gathered in `run_conversation(output_fn=print)` so UI and CLI share the same code
 - `main.py` now uses `import config` directly (rather than `from config import`) so runtime changes from the UI take effect
 
-## [v1.0.0] - 2026-04-08
+## [1.0.0] - 2026-04-08
 ### Added
 - Full initial implementation of multi-agent sandbox
 - `config.py` — central configuration (topic, agents, backend, budgets, convergence)
