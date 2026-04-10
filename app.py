@@ -5,7 +5,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from socketserver import ThreadingMixIn
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlparse, urlunparse
 
 import requests as req_lib
 
@@ -16,24 +16,35 @@ os.chdir(Path(__file__).parent)
 PORT = 7842
 
 
+def _endpoint_from_base(base_url: str, path: str) -> str:
+    parsed = urlparse(base_url)
+    return urlunparse(parsed._replace(path=path, params="", query="", fragment=""))
+
+
 def fetch_ollama_models() -> tuple[list[str], str]:
+    from config import OLLAMA_URL
+
+    models_url = _endpoint_from_base(OLLAMA_URL, "/api/tags")
     try:
-        response = req_lib.get("http://localhost:11434/api/tags", timeout=3)
+        response = req_lib.get(models_url, timeout=3)
         response.raise_for_status()
         return [model["name"] for model in response.json().get("models", [])], ""
     except req_lib.exceptions.ConnectionError:
-        return [], "Could not connect to Ollama on port 11434 - run 'ollama serve'"
+        return [], f"Could not connect to Ollama at {models_url} - run 'ollama serve'"
     except Exception as exc:
         return [], str(exc)
 
 
 def fetch_lmstudio_models() -> tuple[list[str], str]:
+    from config import LMSTUDIO_URL
+
+    models_url = _endpoint_from_base(LMSTUDIO_URL, "/v1/models")
     try:
-        response = req_lib.get("http://localhost:1234/v1/models", timeout=3)
+        response = req_lib.get(models_url, timeout=3)
         response.raise_for_status()
         return [model["id"] for model in response.json().get("data", [])], ""
     except req_lib.exceptions.ConnectionError:
-        return [], "Could not connect to LM Studio on port 1234"
+        return [], f"Could not connect to LM Studio at {models_url}"
     except Exception as exc:
         return [], str(exc)
 
