@@ -10,6 +10,7 @@ from memory import (
     archive_session_memory,
     check_convergence,
     check_loop,
+    dream_cycle,
     extract_memory_tag,
     load_memory,
     log_conversation,
@@ -20,6 +21,29 @@ from projects import create_session, ensure_default
 from prompts import build_system_prompt, build_user_message
 from telemetry import record_call
 from validators import record_validation, validate_memory_entry, validate_response
+
+
+def _run_dream(
+    agent_dir: Path,
+    backend: str,
+    model: str,
+    agent_name: str,
+    session_dir: Path,
+    output_fn,
+) -> None:
+    """Target for dream-cycle daemon threads. Calls dream_cycle and echoes result."""
+    result = dream_cycle(agent_dir, backend, model, session_dir)
+    if result["skipped"]:
+        return
+    if result["error"]:
+        output_fn(
+            f">>> [Dream] {agent_name}: failed — original restored. See dream_errors.log"
+        )
+    else:
+        output_fn(
+            f">>> [Dream] {agent_name}: "
+            f"compressed {result['before']} -> {result['after']} entries"
+        )
 
 
 def setup_dirs(
@@ -338,6 +362,24 @@ def run_conversation(
             f"{name_a} +{promoted_a} entr{'y' if promoted_a == 1 else 'ies'}, "
             f"{name_b} +{promoted_b} entr{'y' if promoted_b == 1 else 'ies'} → archive"
         )
+
+    # Dream cycle — compress L2 if it has grown large. Runs as daemon threads so
+    # it never blocks a conversation round. Joined with a timeout so output reaches
+    # the client before the session closes.
+    dream_threads = []
+    for (a_dir, a_name, a_model) in [
+        (agent_a_dir, name_a, model_a),
+        (agent_b_dir, name_b, model_b),
+    ]:
+        t = threading.Thread(
+            target=_run_dream,
+            args=(a_dir, backend, a_model, a_name, session_dir, output_fn),
+            daemon=True,
+        )
+        t.start()
+        dream_threads.append(t)
+    for t in dream_threads:
+        t.join(timeout=120)
 
     output_fn(f"\n{'=' * 60}")
     output_fn(f"  Conversation finished  |  Session: {session_id}")

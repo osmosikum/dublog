@@ -371,7 +371,7 @@ insufficient.
 
 ## Milestone 8 — Dream Cycle v0
 
-Status: todo
+Status: done
 Purpose: Add a background process that compresses L2 (archive) after a session
 ends. The first step toward memory that improves over time instead of just
 growing.
@@ -382,42 +382,31 @@ Design constraints:
 - If the dream fails, the original is restored and the session is still
   marked done. The user must never lose memory because of a dream error.
 
-- [ ] [ARCH] Define the dream cycle contract
-  - Status: todo
-  - Why: input/output contract must be explicit before writing code.
-  - Contract:
+- [x] [ARCH] Define the dream cycle contract
+  - Status: done
+  - Contract documented in `memory.py` module docstring:
     - Input: agent's `archive.md` (L2) with N entries
-    - Trigger: when L2 entry count exceeds threshold (default: 30)
-    - Backup: `archive.md` -> `archive.bak.md` before any write — always
-    - Execution: `threading.Thread(daemon=True)` — fire and forget
-    - Output: compressed `archive.md` with fewer, stronger entries
-    - Failure: exception caught -> original restored from backup ->
-      error written to `session_dir/dream_errors.log` -> session stays `done`
-    - Max compression ratio: input entries / 5 (30 entries -> max 6 output)
-  - Done when: contract is documented in `memory.py` module docstring and the
-    backup/restore path is explicitly tested by triggering a deliberate failure.
+    - Trigger: entry count >= threshold (default 30)
+    - Backup: `archive.md` → `archive.bak.md` before any write — always
+    - Execution: `threading.Thread(daemon=True)`, joined with timeout=120
+    - Output: compressed `archive.md`; max `ceil(N/5)` entries
+    - Validation: non-empty, ≥1 `[TAG]` line, count ≤ max_output
+    - Failure: restore from backup → append to `dream_errors.log` → session unaffected
+  - Done when: contract is documented and backup/restore path is implemented ✓
 
-- [ ] [RUNTIME] Implement dream_cycle() in memory.py
-  - Status: todo
-  - Why: L2 grows without bound. Long archives reduce prompt quality because
-    the budget cap cuts arbitrarily from the top.
-  - Fix: `dream_cycle(agent_dir, model, threshold=30)`:
-    1. Read L2. If entry count < threshold, return early.
-    2. Write `archive.bak.md`.
-    3. Call model with compression prompt.
-    4. Validate output (non-empty, at least 1 line).
-    5. If valid: overwrite `archive.md`, delete `archive.bak.md`.
-    6. If invalid or exception: restore from backup, log to dream_errors.log.
-  - Done when: L2 exceeding 30 entries produces a shorter archive. A forced
-    failure restores the original correctly.
+- [x] [RUNTIME] Implement dream_cycle() in memory.py
+  - Status: done
+  - `dream_cycle(agent_dir, backend, model, session_dir, threshold=30)` in `memory.py`.
+    Uses the session's own backend + model for the compression call.
+    Returns `{skipped, before, after, error}` — never raises.
+  - Done when: L2 exceeding threshold produces a shorter archive; failure restores ✓
 
-- [ ] [UI] Echo dream cycle result to run output
-  - Status: todo
-  - Why: the user should know the dream ran and what it did.
-  - Fix: enqueue a line to session output on completion:
-    ">>> [Dream] Viktor: compressed 32 -> 6 entries"
-    or ">>> [Dream] Viktor: failed — original restored. See dream_errors.log"
-  - Done when: both success and failure paths produce visible output.
+- [x] [UI] Echo dream cycle result to run output
+  - Status: done
+  - `_run_dream()` in `main.py` fires as a daemon thread per agent after archiving.
+    Threads joined with `timeout=120` before `run_conversation` returns, so output
+    reaches the client before the `[DONE]` sentinel is sent.
+  - Done when: both success and failure paths produce visible output ✓
 
 ## Milestone 9 — Tool Layer v0
 

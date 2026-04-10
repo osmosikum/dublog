@@ -20,6 +20,20 @@ archive_session_memory(agent_dir, min_words)
     Promote non-trivial, non-duplicate L1 entries to L2 (archive.md).
     Clear L1. Return count of promoted entries.
 
+dream_cycle(agent_dir, backend, model, session_dir, threshold)
+    Compress L2 (archive.md) when entry count exceeds threshold.
+    Contract:
+        Input   — archive.md with N entries
+        Trigger — entry count >= threshold (default 30)
+        Backup  — archive.md → archive.bak.md before any write, always
+        Output  — compressed archive.md; at most ceil(N/5) entries
+        Success — archive.bak.md deleted
+        Failure — exception or invalid output → original restored from backup
+                  → error appended to session_dir/dream_errors.log
+                  → session state unaffected
+    Returns dict: {skipped, before, after, error}
+    Never raises — all exceptions are caught and logged internally.
+
 extract_memory_tag(response)
     Parse [MEMORY]: text from a model response.
 
@@ -33,6 +47,12 @@ Legacy migration
 ----------------
 If a project has memory.md but not archive.md, _migrate_legacy_memory() renames
 memory.md → archive.md on first access. No manual intervention needed.
+
+Stale backup note
+-----------------
+If a process dies mid-dream, archive.bak.md may be left on disk. It is inert —
+dream_cycle overwrites it at the start of the next dream. archive.md is left
+untouched until a new write succeeds, so no data is lost.
 """
 
 import re
@@ -213,3 +233,86 @@ def log_conversation(speaker: str, content: str, round_num: int, session_dir) ->
     timestamp = datetime.now().strftime("%H:%M:%S")
     with open(path, "a", encoding="utf-8") as f:
         f.write(f"\n---\n**Round {round_num} | {speaker}** _{timestamp}_\n\n{content}\n")
+
+
+def dream_cycle(
+    agent_dir,
+    backend: str,
+    model: str,
+    session_dir,
+    threshold: int = 30,
+) -> dict:
+    """
+    Compress L2 (archive.md) when entry count exceeds threshold.
+    See module docstring for full contract.
+    Never raises — all exceptions are caught and logged internally.
+    """
+    import math
+    from model import call_model
+
+    dir_path   = Path(agent_dir)
+    session_path = Path(session_dir)
+    archive    = dir_path / "archive.md"
+    backup     = dir_path / "archive.bak.md"
+    error_log  = session_path / "dream_errors.log"
+
+    def _log_error(msg: str) -> None:
+        with open(error_log, "a", encoding="utf-8") as f:
+            f.write(f"[{datetime.now().isoformat(timespec='seconds')}] {msg}\n")
+
+    def _restore() -> None:
+        if backup.exists():
+            backup.replace(archive)
+
+    entries = _read_lines(archive)
+    before  = len(entries)
+
+    if before < threshold:
+        return {"skipped": True, "before": before, "after": 0, "error": None}
+
+    max_output = math.ceil(before / 5)
+
+    try:
+        # Backup before any write — always.
+        backup.write_text(archive.read_text(encoding="utf-8"), encoding="utf-8")
+
+        system_prompt = (
+            "You are a memory archivist. You receive a list of factual memory "
+            "entries and return a compressed version — fewer, stronger entries "
+            "that preserve the most important knowledge. "
+            "Do not invent new facts. Do not add commentary. "
+            "Return only the compressed entries, one per line."
+        )
+        user_message = (
+            f"Below are {before} memory entries. "
+            f"Compress into at most {max_output} entries. "
+            f"Keep format exactly: [TAG] fact statement.\n\n"
+            + "\n".join(entries)
+            + f"\n\nCompressed ({max_output} entries max):"
+        )
+        messages = [{"role": "user", "content": user_message}]
+
+        raw = call_model(backend, model, system_prompt, messages)
+
+        # Parse and validate output.
+        output_lines = [l.strip() for l in raw.splitlines() if l.strip()]
+        tagged_lines = [l for l in output_lines if l.startswith("[")]
+
+        if not tagged_lines:
+            raise ValueError("No [TAG] entries in model output")
+        if len(tagged_lines) > max_output:
+            raise ValueError(
+                f"Model returned {len(tagged_lines)} entries, max allowed {max_output}"
+            )
+
+        # Write compressed archive and clean up backup.
+        archive.write_text("\n".join(tagged_lines) + "\n", encoding="utf-8")
+        backup.unlink(missing_ok=True)
+
+        return {"skipped": False, "before": before, "after": len(tagged_lines), "error": None}
+
+    except Exception as exc:
+        _restore()
+        msg = f"dream_cycle failed for {dir_path.name}: {exc}"
+        _log_error(msg)
+        return {"skipped": False, "before": before, "after": 0, "error": str(exc)}

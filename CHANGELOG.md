@@ -11,6 +11,30 @@ Convention: every session that changes code, structure or working docs updates
 ## [Unreleased]
 
 ### Added
+- `dream_cycle()` in `memory.py` — compresses L2 (`archive.md`) after a session
+  ends when entry count exceeds threshold (default 30). Contract: backup written
+  before any write; model called with compression prompt (max `ceil(N/5)` output
+  entries); output validated for `[TAG]` format and count bounds; on failure the
+  original is restored from backup and the error is appended to
+  `session_dir/dream_errors.log`; session state is never affected by a dream
+  failure. Never raises — all exceptions caught internally.
+- `_run_dream()` in `main.py` — daemon-thread target that calls `dream_cycle`
+  and echoes the result to run output:
+  `">>> [Dream] Viktor: compressed 32 -> 6 entries"` or
+  `">>> [Dream] Viktor: failed — original restored. See dream_errors.log"`.
+  Dream threads fire after L1→L2 archiving, joined with `timeout=120` so output
+  reaches the client before the session closes.
+
+Sign-off: Claude
+
+### Fixed
+- `app.py` now derives Ollama and LM Studio model-discovery endpoints from
+  `config.OLLAMA_URL` and `config.LMSTUDIO_URL` instead of hardcoding
+  `localhost` ports for `/api/models`.
+
+Sign-off: Codex
+
+### Added
 - `memory_lines` and `history_turns` are now runtime-configurable per session.
   `DEFAULT_SETTINGS` in `projects.py` carries the defaults (10 and 4). The UI
   exposes two number inputs under "Context budget" in the Conversation section.
