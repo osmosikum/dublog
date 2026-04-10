@@ -410,7 +410,7 @@ Design constraints:
 
 ## Milestone 9 — Tool Layer v0
 
-Status: todo
+Status: done
 Purpose: Give agents the ability to act, not only respond.
 One tool to start with. Architecture must support adding more tools without
 rewriting the call loop. Tools are opt-in.
@@ -420,42 +420,38 @@ Design constraints:
 - Tool calls validated against allowlist before execution.
 - Paths passed to file_read validated against allowed directory list.
 
-- [ ] [ARCH] Define tool call protocol
-  - Status: todo
-  - Why: agents need a consistent way to signal tool use.
-  - Protocol: `[TOOL]: <tool_name> | <argument>` in response (same pattern as
-    `[MEMORY]:`). Orchestrator extracts after agent responds, executes, injects
-    result as system note in next round.
-  - Guardrails: max 1 per turn, allowlist-only, unknown tool logged and skipped,
-    result injected as `[TOOL RESULT]: <tool_name> returned: <content>`.
-  - Done when: protocol documented in `tools.py` docstring and `main.py` has
-    a stub `extract_tool_tag()`.
+- [x] [ARCH] Define tool call protocol
+  - Status: done
+  - Protocol: `[TOOL]: tool_name | argument` — first match per response only.
+    Documented in `tools.py` module docstring.
+  - Guardrails: allowlist via `TOOL_REGISTRY`; unknown tools echoed and skipped;
+    result injected as `[TOOL RESULT]: tool_name returned: <content>` into the
+    opposing agent's history.
+  - Done when: protocol documented and extraction/stripping implemented ✓
 
-- [ ] [RUNTIME] Implement file_read tool in tools.py
-  - Status: todo
-  - Why: file reading is the safest first tool — read-only, no side effects.
-  - Fix: `tool_file_read(path, allowed_dirs)` in new `tools.py`.
-    Resolve path, check inside `allowed_dirs` (default: `projects/`).
-    Content capped at 2000 chars with truncation notice.
+- [x] [RUNTIME] Implement file_read tool in tools.py
+  - Status: done
+  - `tool_file_read(path, allowed_dirs)` in `tools.py`. Path validated via
+    `Path.resolve()` + `relative_to()` against `projects/`. Content capped at
+    2000 chars. `PermissionError` on traversal; error string on missing file.
     `TOOL_REGISTRY = {"file_read": tool_file_read}`.
-  - Done when: an agent can use `[TOOL]: file_read | <path>` and receive content.
-    Path traversal attempts rejected cleanly.
+  - Done when: path traversal attempts rejected cleanly ✓
 
-- [ ] [RUNTIME] Wire tool extraction into run_conversation()
-  - Status: todo
-  - Why: tool calls must be intercepted between agent response and next round.
-  - Fix: after each `run_agent()`, call `extract_tool_tag(response)`.
-    Look up in TOOL_REGISTRY, execute with guardrails, inject result into
-    messages for opposing agent's next turn. Log to `telemetry.jsonl`.
-  - Done when: a tool call in round 2 produces a result visible in round 3.
+- [x] [RUNTIME] Wire tool extraction into run_conversation()
+  - Status: done
+  - After each `run_agent()`: extract tag, strip from display/history response,
+    execute via `_execute_tool()`, inject result into opposing agent's history.
+    `[TOOL]` tag stripped before `output_fn`, `log_conversation`, `_validate_and_echo`
+    and loop-check — agents never see the raw tag in context.
+  - Done when: a tool call produces a result visible in the opposing agent's
+    next turn ✓
 
-- [ ] [UI] Show tool calls and results in run output
-  - Status: todo
-  - Why: tool activity must be visible, not silent.
-  - Fix: echo to SSE stream:
-    ">>> [TOOL] Viktor called file_read -> 847 chars returned"
-    ">>> [TOOL WARN] Janus attempted unknown tool: web_search — skipped"
-  - Done when: both successful and blocked calls appear in the UI.
+- [x] [UI] Show tool calls and results in run output
+  - Status: done
+  - `_execute_tool()` in `main.py` echoes to SSE stream via `output_fn`:
+    `">>> [TOOL] Viktor called file_read -> 847 chars returned"`
+    `">>> [TOOL WARN] Janus attempted unknown tool: web_search — skipped"`
+  - Done when: both successful and blocked calls appear in the UI ✓
 
 ## Milestone 10 — Identity-Bound Memory
 

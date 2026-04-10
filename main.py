@@ -19,6 +19,7 @@ from model import call_model
 from normalization import normalize_session_cfg
 from projects import create_session, ensure_default
 from prompts import build_system_prompt, build_user_message
+from tools import TOOL_REGISTRY, extract_tool_tag, strip_tool_tag
 from telemetry import record_call
 from validators import record_validation, validate_memory_entry, validate_response
 
@@ -44,6 +45,41 @@ def _run_dream(
             f">>> [Dream] {agent_name}: "
             f"compressed {result['before']} -> {result['after']} entries"
         )
+
+
+def _execute_tool(
+    tool_call: tuple[str, str],
+    output_fn,
+    agent_name: str,
+) -> str | None:
+    """
+    Look up, validate and execute a tool call from an agent response.
+    Echoes result or warning to output_fn.
+    Returns the result string on success, None on skip or failure.
+    """
+    tool_name, argument = tool_call
+    allowed_dirs = [Path("projects").resolve()]
+
+    if tool_name not in TOOL_REGISTRY:
+        output_fn(
+            f">>> [TOOL WARN] {agent_name} attempted unknown tool: "
+            f"{tool_name} — skipped"
+        )
+        return None
+
+    try:
+        result = TOOL_REGISTRY[tool_name](argument, allowed_dirs)
+        output_fn(
+            f">>> [TOOL] {agent_name} called {tool_name} "
+            f"-> {len(result)} chars returned"
+        )
+        return result
+    except PermissionError as exc:
+        output_fn(f">>> [TOOL WARN] {agent_name} {tool_name}: {exc} — skipped")
+        return None
+    except Exception as exc:
+        output_fn(f">>> [TOOL WARN] {agent_name} {tool_name} failed: {exc}")
+        return None
 
 
 def setup_dirs(
@@ -125,7 +161,10 @@ def run_agent(
     ident = load_identity(identity_slug)
     memory = load_memory(agent_dir, memory_lines_budget)
     identity_chars = len(ident["content"])
-    system_prompt = build_system_prompt(ident["content"], memory, language, length)
+    system_prompt = build_system_prompt(
+        ident["content"], memory, language, length,
+        tool_names=list(TOOL_REGISTRY),
+    )
     messages = build_user_message(
         topic=topic,
         other_name=other_name,
@@ -291,19 +330,31 @@ def run_conversation(
             memory_lines_budget=memory_lines,
             history_turns_budget=history_turns,
         )
+        tool_call_a = extract_tool_tag(response_a)
+        clean_a     = strip_tool_tag(response_a) if tool_call_a else response_a
+
         output_fn(f"\n{'=' * 60}")
         output_fn(f"  Round {round_num} - {name_a}")
         output_fn(f"{'=' * 60}")
-        output_fn(response_a)
-        log_conversation(name_a, response_a, round_num, session_dir)
-        _validate_and_echo(response_a, name_a, language_a, length_a,
+        output_fn(clean_a)
+        log_conversation(name_a, clean_a, round_num, session_dir)
+        _validate_and_echo(clean_a, name_a, language_a, length_a,
                            round_num, session_dir, output_fn)
-        if check_loop(response_a, hashes_a):
+        if check_loop(clean_a, hashes_a):
             output_fn(f">>> [LOOP DETECTED] {name_a} repeated a near-identical response.")
 
-        history_a.append({"role": "assistant", "content": response_a})
-        history_b.append({"role": "user", "content": f"{name_a} said: {response_a}"})
-        last_a = response_a
+        tool_result_a = None
+        if tool_call_a:
+            tool_result_a = _execute_tool(tool_call_a, output_fn, name_a)
+
+        history_a.append({"role": "assistant", "content": clean_a})
+        if tool_result_a is not None:
+            history_b.append({
+                "role": "user",
+                "content": f"[TOOL RESULT]: {tool_call_a[0]} returned: {tool_result_a}",
+            })
+        history_b.append({"role": "user", "content": f"{name_a} said: {clean_a}"})
+        last_a = clean_a
 
         if stop_event and stop_event.is_set():
             output_fn("\n>>> Conversation stopped by user.")
@@ -327,19 +378,31 @@ def run_conversation(
             memory_lines_budget=memory_lines,
             history_turns_budget=history_turns,
         )
+        tool_call_b = extract_tool_tag(response_b)
+        clean_b     = strip_tool_tag(response_b) if tool_call_b else response_b
+
         output_fn(f"\n{'=' * 60}")
         output_fn(f"  Round {round_num} - {name_b}")
         output_fn(f"{'=' * 60}")
-        output_fn(response_b)
-        log_conversation(name_b, response_b, round_num, session_dir)
-        _validate_and_echo(response_b, name_b, language_b, length_b,
+        output_fn(clean_b)
+        log_conversation(name_b, clean_b, round_num, session_dir)
+        _validate_and_echo(clean_b, name_b, language_b, length_b,
                            round_num, session_dir, output_fn)
-        if check_loop(response_b, hashes_b):
+        if check_loop(clean_b, hashes_b):
             output_fn(f">>> [LOOP DETECTED] {name_b} repeated a near-identical response.")
 
-        history_b.append({"role": "assistant", "content": response_b})
-        history_a.append({"role": "user", "content": f"{name_b} said: {response_b}"})
-        last_b = response_b
+        tool_result_b = None
+        if tool_call_b:
+            tool_result_b = _execute_tool(tool_call_b, output_fn, name_b)
+
+        history_b.append({"role": "assistant", "content": clean_b})
+        if tool_result_b is not None:
+            history_a.append({
+                "role": "user",
+                "content": f"[TOOL RESULT]: {tool_call_b[0]} returned: {tool_result_b}",
+            })
+        history_a.append({"role": "user", "content": f"{name_b} said: {clean_b}"})
+        last_b = clean_b
 
         if config.CONVERGENCE_CHECK:
             mem_a = load_memory(agent_a_dir, memory_lines)

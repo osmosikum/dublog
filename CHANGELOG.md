@@ -11,6 +11,29 @@ Convention: every session that changes code, structure or working docs updates
 ## [Unreleased]
 
 ### Added
+- `tools.py` — tool layer with protocol, registry and first implementation:
+  - `extract_tool_tag(response)` parses `[TOOL]: tool_name | argument` (first
+    match only — extra tags silently ignored).
+  - `strip_tool_tag(response)` removes the tag before display and history
+    injection, falling back to the original if stripping yields empty string.
+  - `tool_file_read(path, allowed_dirs)` — read-only, path-validated against
+    `projects/` via `Path.resolve()` + `relative_to()`; content capped at 2000
+    chars; raises `PermissionError` on traversal attempts; returns error string
+    for missing files (does not raise).
+  - `TOOL_REGISTRY = {"file_read": tool_file_read}` — allowlist for tool dispatch.
+- `_execute_tool()` in `main.py` — dispatches a tool call, echoes result or
+  warning to run output, returns result string or None.
+- Tool instructions added to system prompt via `build_system_prompt(tool_names)`
+  in `prompts.py` — agents receive a `## Tools available` section describing
+  `file_read` syntax and usage guidance.
+- Tool call/result wired into `run_conversation` loop: after each agent response,
+  `[TOOL]` tag is extracted and stripped; tool is executed; result injected into
+  the opposing agent's message history before their next turn as
+  `[TOOL RESULT]: tool_name returned: <content>`.
+
+Sign-off: Claude
+
+### Added
 - `dream_cycle()` in `memory.py` — compresses L2 (`archive.md`) after a session
   ends when entry count exceeds threshold (default 30). Contract: backup written
   before any write; model called with compression prompt (max `ceil(N/5)` output

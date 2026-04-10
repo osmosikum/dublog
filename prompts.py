@@ -21,11 +21,24 @@ _LENGTH_HINTS = {
 }
 
 
+_TOOL_HINTS: dict[str, str] = {
+    "file_read": (
+        "Read a file from project memory by ending your response with:\n"
+        "  [TOOL]: file_read | projects/<path>\n"
+        "Example: [TOOL]: file_read | projects/default/agent_a/archive.md\n"
+        "Use at most once per response, only when file content is directly "
+        "relevant. The result is provided to your counterpart before their "
+        "next response."
+    ),
+}
+
+
 def build_system_prompt(
     identity_content: str,
     memory: str,
     language: str = "danish",
     length: str = "medium",
+    tool_names: list[str] | None = None,
 ) -> str:
     parts = [identity_content]
     normalized_language = normalize_language(language)
@@ -44,6 +57,14 @@ def build_system_prompt(
 
     if memory:
         parts.append(f"## What you remember\n{memory}")
+
+    if tool_names:
+        tool_lines = []
+        for name in tool_names:
+            if name in _TOOL_HINTS:
+                tool_lines.append(_TOOL_HINTS[name])
+        if tool_lines:
+            parts.append("## Tools available\n" + "\n\n".join(tool_lines))
 
     return "\n\n".join(parts)
 
